@@ -60,6 +60,9 @@ Cambió el estado documental (`documents_status`) de la verificación: `pending_
 ### `verification.v2.findings.updated`
 Trébol recalculó los **hallazgos** de la Síntesis de Dictamen: lo que le falta al expediente o requiere atención. Se emite en **cada** corrida, incluidas las provisionales previas al `finished`. Es la primera vía por la que los hallazgos salen de Trébol. El payload trae `findings[]` (`severity`, `message`, `missing_field?`), `source` (`provisional` | `final`), `computed_at` y `run_id`. `findings: []` es un resultado válido: la corrida no encontró nada. **Nota:** no trae `account_name`, ni `status`, ni `verification_tag`. `status` y el tag (como campo **`tag`**) los devuelve `GET /verifications/{verification-id}`; `account_name` no lo trae este evento ni ese endpoint (otros eventos v2 sí lo incluyen), así que tenlo de tu lado — `account_id` es tu propia cuenta. `missing_field` es una etiqueta descriptiva, no un catálogo cerrado, y no corresponde uno a uno con los `item_type`: muéstrala, no ramifiques lógica con ella. **Solo se guarda la corrida más reciente**, no un historial: si se agotan los reintentos, esa corrida no se recupera (consultar la verificación da la vigente, no la perdida). Persiste cada una solo si te importa la evolución; para el estado final basta leer la verificación.
 
+### `verification.v2.edited`
+Alguien de tu equipo guardó un cambio en la verificación desde la vista de edición de la plataforma web (datos de la empresa, accionistas, apoderados y facultades, personas eliminadas). Úsalo para volver a leer `GET /verifications/{verification-id}`. Trae quién (`edited_by.email`) y qué campos (`fields_updated`), **no los valores**. `verification_item_id` es `null` si el cambio no es sobre un item concreto. `fields_updated` es una etiqueta descriptiva (p. ej. `shareholders`, `signatories`, `key_people`, `signatory_groups`, `assetPledging`), no un mapa a campos del `GET`: ante cualquier evento, relee la verificación completa. Solo lo emiten ediciones de usuarios en la web; los cambios de Trébol (procesamiento de documentos, revisión de operaciones) no. Es opt-in: agrégalo al array `events` del webhook; en un webhook existente el `PUT` reemplaza el array completo, así que manda también los eventos que quieras conservar. **Nota:** no trae `account_name`, ni `status`, ni `verification_tag`; `status` y el tag (como `tag`) vienen en `GET /verifications/{verification-id}`, `account_name` no.
+
 ### `verification_item.v2.completed`
 Un item específico completó su procesamiento. Contiene `item_error` si hubo problema. Códigos comunes:
 - **Documentales**: `password_protected_pdf` (PDF con contraseña y sin `options.file_password`), `invalid_file_password` (la `file_password` enviada no abre el PDF), `get_input_file_info_failed` (falló al leer el archivo).
@@ -159,6 +162,22 @@ Para quedarte con la vigente, aplica la de `computed_at` más reciente y descart
 Disparador: se completa un item, con el expediente ya quieto y los hallazgos guardados viejos. Las corridas se agrupan (una por ráfaga, no una por documento). `severity` es enum cerrado (`high|medium|low`); `missing_field` no.
 
 La corrida `final` se emite antes que `verification.v2.finished`, pero las entregas pueden llegar fuera de orden: si quieres los hallazgos definitivos al cierre, espera `source: "final"`.
+
+### `verification.v2.edited`
+
+```json
+{
+  "event_name": "verification.v2.edited",
+  "data": {
+    "verification_id": "5853393e-8cf7-4dc7-afd9-a92df69fff2b",
+    "account_id": "212457cc-09bb-4308-b69b-f719e6f2eb03",
+    "verification_item_id": 31686,
+    "fields_updated": ["shareholders"],
+    "edited_by": { "email": "ana@tu-empresa.com" },
+    "edited_at": "2025-01-15T11:05:27.000Z"
+  }
+}
+```
 
 ### `verification_item.v2.completed` (con error)
 

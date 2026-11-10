@@ -4,6 +4,13 @@ Historial de cambios al skill de Trébol distribuido vía [skills.sh](https://ww
 
 Los integradores pueden preguntarle a su asistente con IA *"¿qué cambió en la última versión del skill de Trébol?"* y recibir un resumen consultando este archivo.
 
+## 2026-11-06
+
+- **Nuevo evento `verification.v2.edited`**: avisa cuando alguien de tu equipo guarda un cambio en una verificación desde la vista de edición de la plataforma web, para que vuelvas a leerla. Impacto en integraciones:
+  - Es opt-in: agrega `verification.v2.edited` al array `events` de tu webhook.
+  - Trae quién (`edited_by.email`) y qué campos (`fields_updated`), no los valores. `fields_updated` es descriptivo: ante cualquier evento, relee la verificación completa.
+  - Solo lo emiten ediciones de usuarios en la web; los cambios de Trébol (procesamiento de documentos, revisión de operaciones) no.
+
 ## 2026-10-20
 
 - **`verification_item.v2.completed` de ítems `siger` trae `siger_documents`**: dice cómo terminó el paso de documentos. Hasta ahora un ítem `siger` podía completarse con PDFs de actas faltantes sin ninguna señal. Impacto en integraciones:
