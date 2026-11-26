@@ -7600,7 +7600,6 @@ components:
         - "lien_certificate"
         - "property_tax_receipt"
         - "payroll_receipt"
-        - "camara_comercio_co_extractor"
         - "trust_contract_fideicomiso_extractor"
         - "union_documents_extractor"
         - "designacion_responsable_cumplimiento_extractor"
