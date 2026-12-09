@@ -4,6 +4,19 @@ Historial de cambios al skill de Trébol distribuido vía [skills.sh](https://ww
 
 Los integradores pueden preguntarle a su asistente con IA *"¿qué cambió en la última versión del skill de Trébol?"* y recibir un resumen consultando este archivo.
 
+## 2026-12-07
+
+- **Accionistas vigentes en el ítem `siger`**: `shareholders` de cada documento sale ahora del cuadro accionario del acto más reciente que pasa las validaciones de completitud; los socios de la página principal de SIGER quedan como respaldo. Impacto en integraciones:
+  - Nueva llave `shareholders_source` en cada documento: dice si la lista salió de un acto o de la página principal, con la fecha efectiva del acto, el capital declarado, alertas (`flags`) y los actos descartados (`rejected_candidates`).
+  - Cada accionista puede traer `type`: `person` o `company`. No viene cuando no se puede saber.
+  - El webhook `verification_item.v2.completed` del ítem `siger` espera a que termine el cálculo, hasta 15 minutos. Si falla o se vence, sale con los socios de la página principal y el flag `extraction_failed` o `extraction_incomplete`.
+  - Cada acto del folio trae `is_relevant`: si aporta información vigente sobre la sociedad.
+- **Relevancia de cada acta en `GET /v2/verifications/{verification-id}/corporate-history`**: cada acta trae ahora `is_relevant_by_siger` e `is_relevant_by_background`. Impacto en integraciones:
+  - Los dos aplican la misma regla de relevancia para el dictamen, cada uno con su propia fuente: el folio del SIGER o los antecedentes de las actas. Se calculan por separado y no se mezclan.
+  - Un campo ausente significa que esa fuente no evaluó el acta, no que sea irrelevante.
+  - `registry_entries[]` no trae marca de relevancia: la relevancia del folio vive en el acta.
+- **Sección `ubos` en la referencia del skill**: `GET /v2/verifications/{id}/ubos` y `GET /v2/companies/{tag}/ubos` ya estaban documentados en la referencia web; la copia del OpenAPI del skill queda sincronizada con ellos.
+
 ## 2026-11-06
 
 - **Nuevo evento `verification.v2.edited`**: avisa cuando alguien de tu equipo guarda un cambio en una verificación desde la vista de edición de la plataforma web, para que vuelvas a leerla. Impacto en integraciones:

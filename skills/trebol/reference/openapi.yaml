@@ -753,6 +753,68 @@ paths:
                     tag: null
                     item_scope: "advanced"
                     tags: {}
+                SigerAccionistasDesdeActos:
+                  summary: "SIGER: accionistas vigentes desde los actos"
+                  description: |
+                    El acto más reciente con evento de capital no tenía la lista completa (`low_capital_coverage`), así que `shareholders` sale de la asamblea anterior, que sí la tiene. `later_capital_event_without_list` avisa que el cuadro puede estar desactualizado. Ver [Accionistas vigentes desde los actos](/guia-devs/uso-kyb/mexico/items-consultas-publicas#accionistas-desde-actos).
+                  value:
+                    id: 39120
+                    item_order: 2
+                    item_status: "complete"
+                    item_type: "siger"
+                    item_internal_status: "siger_acts_scrap_completed"
+                    item_value:
+                      legal_name: "EMPRESA EJEMPLO, S.A. DE C.V."
+                      documents:
+                        - legal_name: "EMPRESA EJEMPLO, S.A. DE C.V."
+                          fme_number: "N-2015012345"
+                          fme_status: "Activo"
+                          acts: []
+                          shareholders:
+                            - status: "Activo"
+                              nationality: "Mexicana"
+                              name: "Juan"
+                              paternal_surname: "Pérez"
+                              maternal_surname: "García"
+                              rfc: "PEGJ800101AB1"
+                              curp: ""
+                              serial: "A"
+                              constitution_date: ""
+                              birth_date: ""
+                              shares: 1200
+                              total: 120000
+                              type: "person"
+                            - status: "Activo"
+                              nationality: "Mexicana"
+                              name: ""
+                              paternal_surname: "GRUPO ALFA, S.A. DE C.V."
+                              maternal_surname: ""
+                              rfc: "GAL100101XY2"
+                              curp: ""
+                              serial: "A, B"
+                              constitution_date: ""
+                              birth_date: ""
+                              shares: 800
+                              total: 80000
+                              type: "company"
+                          shareholders_source:
+                            origin: "act"
+                            document_number: "DOC-2019-004567"
+                            pre_coded_form: "M2 - Asamblea"
+                            effective_date: "2019-06-15"
+                            effective_date_source: "assembly"
+                            stated_capital:
+                              fixed: { shares: 500, pesos: 50000 }
+                              variable: { shares: 1500, pesos: 150000 }
+                            flags: ["later_capital_event_without_list"]
+                            rejected_candidates:
+                              - document_number: "DOC-2023-001122"
+                                effective_date: "2023-03-10"
+                                failed_checks: ["low_capital_coverage"]
+                            extracted_at: "2026-11-24T18:40:12.000Z"
+                    tag: null
+                    item_scope: "advanced"
+                    tags: {}
                 RfcDePruebaSigerNoEncontrado:
                   summary: "RFC de prueba B: SIGER no encuentra la empresa"
                   description: |
@@ -1093,6 +1155,8 @@ paths:
 
         **Esta versión no reporta discrepancias entre fuentes.** El valor elegido se entrega sin decir que otra fuente decía algo distinto. Cuando dos antecedentes fechan la misma acta de forma diferente, las dos citas quedan visibles en `evidence`, que es donde la diferencia se puede leer directamente.
 
+        **Relevancia para el dictamen.** Cada acta puede traer `is_relevant_by_siger` e `is_relevant_by_background`. Los dos aplican la misma regla, cada uno con su propia fuente, y nunca se mezclan. Las actas se recorren de la más reciente a la más antigua. Un acta es relevante cuando aporta un evento que ninguna acta posterior aportó, y la constitutiva siempre lo es. Un campo ausente significa que esa fuente no evaluó el acta, no que sea irrelevante.
+
         **`coverage` declara hasta dónde vemos**, nunca que el historial esté completo. `combined.no_acta_after` es la fecha del acta más reciente del expediente: un cambio posterior a esa fecha no sería visible ni aunque hubiera ocurrido.
 
         **`document_check`** es un conteo objetivo, sin ranking. Qué documento faltante importa es política de cada cliente, no una conclusión nuestra: el acta entrega `sources`, `changes[].event_type` y `proof_document`, y quien la lee aplica su propio criterio. La lista de faltantes se deriva del historial mismo, filtrando las actas cuyo `sources` no incluye `client_file`.
@@ -1137,6 +1201,7 @@ paths:
         - `people`: Personas clave, apoderados y representantes legales
         - `documents`: Documentos asociados a la verificación
         - `sources`: Fuentes de información (items) que alimentan la verificación
+        - `ubos`: Propietarios reales. Árbol de accionistas hasta llegar a personas físicas, con el porcentaje efectivo de cada nodo y un resumen por persona. Ver el schema `V2UbosData`.
         - `external-lookups`: Evidencia de auditoría de las consultas a fuentes públicas (SAT, RENAPO, INE, SIGER). Ver [Consultas públicas externas](/guia-devs/monitorear/consultas-publicas-externas).
 
         **Fuentes (`sources`) y extracciones personalizadas:** cuando la cuenta tiene una extracción personalizada activa para el tipo de ítem correspondiente, cada elemento en `data.sources` puede incluir una llave `cp_<prompt_id>` por cada extracción con resultado, donde `prompt_id` es el identificador editable de la extracción personalizada y el valor es el JSON extraído según el esquema de la versión en uso. Más detalle en la guía [Extracciones personalizadas](/producto/guias/extracciones-personalizadas). Los ítems de tipos de ítem personalizados (`cit_*`) no exponen aquí sus resultados: se leen desde el ítem, en `item_value.pipeline`. Ver [Tipos de ítem personalizados](/producto/guias/tipos-de-item-personalizados#donde-salen-los-resultados).
@@ -1175,6 +1240,7 @@ paths:
                 people,
                 documents,
                 sources,
+                ubos,
                 external-lookups,
               ]
         - name: with_citations
@@ -1205,6 +1271,8 @@ paths:
                     $ref: "#/components/schemas/V2PublicResponseDocuments"
                   - title: "Fuentes"
                     $ref: "#/components/schemas/V2PublicResponseSources"
+                  - title: "Propietarios reales"
+                    $ref: "#/components/schemas/V2PublicResponseUbos"
                   - title: "Consultas públicas externas"
                     $ref: "#/components/schemas/V2PublicResponseExternalLookups"
               examples:
@@ -1254,6 +1322,8 @@ paths:
                   $ref: "#/components/examples/V2DocumentsExample"
                 sources:
                   $ref: "#/components/examples/V2SourcesExample"
+                ubos:
+                  $ref: "#/components/examples/V2UbosExample"
                 external-lookups:
                   $ref: "#/components/examples/V2ExternalLookupsExample"
         "401":
@@ -1280,6 +1350,7 @@ paths:
         - `people`: Personas clave, apoderados y representantes legales
         - `documents`: Documentos asociados a la verificación
         - `sources`: Fuentes de información (items) que alimentan la verificación
+        - `ubos`: Propietarios reales. Árbol de accionistas hasta llegar a personas físicas, con el porcentaje efectivo de cada nodo y un resumen por persona. Ver el schema `V2UbosData`.
         - `external-lookups`: Evidencia de auditoría de las consultas a fuentes públicas (SAT, RENAPO, INE, SIGER). Ver [Consultas públicas externas](/guia-devs/monitorear/consultas-publicas-externas).
 
         **Fuentes (`sources`) y extracciones personalizadas:** cuando la cuenta tiene una extracción personalizada activa para el tipo de ítem correspondiente, cada elemento en `data.sources` puede incluir una llave `cp_<prompt_id>` por cada extracción con resultado, donde `prompt_id` es el identificador editable de la extracción personalizada y el valor es el JSON extraído según el esquema de la versión en uso. Más detalle en la guía [Extracciones personalizadas](/producto/guias/extracciones-personalizadas). Los ítems de tipos de ítem personalizados (`cit_*`) no exponen aquí sus resultados: se leen desde el ítem, en `item_value.pipeline`. Ver [Tipos de ítem personalizados](/producto/guias/tipos-de-item-personalizados#donde-salen-los-resultados).
@@ -1318,6 +1389,7 @@ paths:
                 people,
                 documents,
                 sources,
+                ubos,
                 external-lookups,
               ]
         - name: with_citations
@@ -1348,6 +1420,8 @@ paths:
                     $ref: "#/components/schemas/V2PublicResponseDocuments"
                   - title: "Fuentes"
                     $ref: "#/components/schemas/V2PublicResponseSources"
+                  - title: "Propietarios reales"
+                    $ref: "#/components/schemas/V2PublicResponseUbos"
                   - title: "Consultas públicas externas"
                     $ref: "#/components/schemas/V2PublicResponseExternalLookups"
               examples:
@@ -1361,6 +1435,8 @@ paths:
                   $ref: "#/components/examples/V2DocumentsExample"
                 sources:
                   $ref: "#/components/examples/V2SourcesExample"
+                ubos:
+                  $ref: "#/components/examples/V2UbosExample"
                 external-lookups:
                   $ref: "#/components/examples/V2ExternalLookupsExample"
         "401":
@@ -4743,6 +4819,8 @@ components:
                   cited_in_date: "2023-12-14"
                   page: "4"
                   quote: "POR ESCRITURA PÚBLICA NÚMERO CUATRO MIL DOSCIENTOS SESENTA Y DOS..."
+              is_relevant_by_siger: true
+              is_relevant_by_background: true
             - acta_number: "18694"
               folios: []
               item_id: null
@@ -4779,6 +4857,7 @@ components:
                   cited_in_date: "2014-12-15"
                   page: "3"
                   quote: "V.- ACTA DE ASAMBLEA.- POR ESCRITURA PÚBLICA NÚMERO DIECIOCHO MIL SEISCIENTOS NOVENTA Y CUATRO... DE FECHA TRECE DE SEPTIEMBRE DEL AÑO DE MIL NOVECIENTOS NOVENTA Y SIETE..."
+              is_relevant_by_background: false
           document_check:
             summary:
               actas_in_history: 5
@@ -4823,6 +4902,103 @@ components:
             id: "c8dc41fc-c477-404e-aff7-b9074f86d6d1"
             tag: "mi-etiqueta"
             status: "pending"
+    V2UbosExample:
+      summary: ubos
+      value:
+        success: true
+        data:
+          ubos:
+            - id: "0b6f3c1e-6a0e-4c55-9d8e-2f1f6f0a1c01"
+              name: "HOLDING EJEMPLO SA DE CV"
+              type: "business"
+              nationality: "Mexico"
+              iso_country_code: "MX"
+              business_type: "SA de CV"
+              share_percentage: 60
+              effective_percentage: 60
+              documents: []
+              external_identities: {}
+              aux: {}
+              shareholders:
+                - id: "0b6f3c1e-6a0e-4c55-9d8e-2f1f6f0a1c02"
+                  name: "María López García"
+                  type: "person"
+                  share_percentage: 50
+                  effective_percentage: 30
+                  owner_key: "o2"
+                  documents: []
+                  external_identities: {}
+                  aux: {}
+                - id: "0b6f3c1e-6a0e-4c55-9d8e-2f1f6f0a1c03"
+                  name: "Juan Pérez Ruiz"
+                  type: "person"
+                  id_number: "PERJ800101HDFRZN01"
+                  share_percentage: 50
+                  effective_percentage: 30
+                  owner_key: "o1"
+                  documents: []
+                  external_identities: {}
+                  aux: {}
+            - id: "0b6f3c1e-6a0e-4c55-9d8e-2f1f6f0a1c04"
+              name: "Juan Pérez Ruiz"
+              type: "person"
+              id_number: "PERJ800101HDFRZN01"
+              share_percentage: 25
+              effective_percentage: 25
+              owner_key: "o1"
+              documents: []
+              external_identities: {}
+              aux: {}
+            - id: "0b6f3c1e-6a0e-4c55-9d8e-2f1f6f0a1c05"
+              name: "Ana Torres Díaz"
+              type: "person"
+              share_percentage: 15
+              effective_percentage: 15
+              owner_key: "o3"
+              documents: []
+              external_identities: {}
+              aux: {}
+          ownership_summary:
+            threshold_percentage: 25
+            owners:
+              - owner_key: "o1"
+                name: "Juan Pérez Ruiz"
+                id_number: "PERJ800101HDFRZN01"
+                effective_percentage: 55
+                paths: 2
+                is_ubo: true
+                has_identity_document: true
+                has_proof_of_address: true
+                has_csf: false
+                proof_of_address_date: "2026-08-14"
+              - owner_key: "o2"
+                name: "María López García"
+                effective_percentage: 30
+                paths: 1
+                is_ubo: true
+                has_identity_document: false
+                has_proof_of_address: false
+                has_csf: false
+              - owner_key: "o3"
+                name: "Ana Torres Díaz"
+                effective_percentage: 15
+                paths: 1
+                is_ubo: false
+                has_identity_document: false
+                has_proof_of_address: false
+                has_csf: false
+            unidentified_percentage: 0
+            structure_issues: []
+            possible_duplicates: []
+          reconciliation_warnings:
+            - "Se usó el certificado de accionistas del 2026-04-27 para HOLDING EJEMPLO SA DE CV por ser más reciente que el acta constitutiva."
+        meta:
+          section: "ubos"
+          verification:
+            id: "115de6ab-0f99-468b-80a4-72bc1f9aa7c9"
+            tag: "empresa-ejemplo-001"
+            status: "finished"
+
     V2ExternalLookupsExample:
       summary: external-lookups
       value:
@@ -4944,6 +5120,7 @@ components:
               people,
               documents,
               sources,
+              ubos,
               external-lookups,
             ]
         verification:
@@ -5695,6 +5872,18 @@ components:
           type: array
           description: Citas textuales que respaldan lo que se afirma de esta acta.
           items: { $ref: "#/components/schemas/CorporateHistoryEvidence" }
+        is_relevant_by_siger:
+          type: boolean
+          description: |
+            Indica si el acta es relevante para el dictamen según el folio. Se evalúan los eventos de cada inscripción, de la más reciente a la más antigua. En los datos de la empresa (denominación, tipo de sociedad, duración, domicilio y objeto social) cuenta cada cambio que ninguna inscripción posterior trajo. En accionistas, administración, vigilancia y apoderados solo cuenta la inscripción más reciente que los toca. La constitutiva siempre es relevante.
+
+            Basta con que una inscripción del acta sea relevante, aunque el instrumento esté inscrito en varios folios. El campo no viene cuando el folio no evaluó ninguna inscripción del acta.
+        is_relevant_by_background:
+          type: boolean
+          description: |
+            La misma regla que `is_relevant_by_siger`, calculada por separado con otra fuente: los eventos que los antecedentes atribuyen a cada acta citada y los acuerdos de cada acta subida. Las actas se ordenan por `timeline_date`.
+
+            Los dos campos son independientes: un acta puede ser relevante para una fuente y no para la otra. El campo no viene cuando ninguna extracción de antecedentes clasificó los eventos del acta, ni como acta citada ni como acta subida, o cuando el acta no tiene fecha para ordenarla.
 
     CorporateHistoryRegistryEntry:
       type: object
@@ -6015,6 +6204,219 @@ components:
       type: array
       description: Arreglo plano de registros de consultas externas, uno por consulta realizada.
       items: { $ref: "#/components/schemas/V2ExternalLookup" }
+
+    V2PublicResponseUbos:
+      type: object
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/V2UbosData" }
+        meta: { $ref: "#/components/schemas/V2Meta" }
+
+    V2UbosData:
+      type: object
+      description: >
+        Propietarios reales de la empresa. `ubos` es el árbol de accionistas tal como se
+        llenó en la verificación: el primer nivel son los accionistas directos y cada
+        empresa anida los suyos en `shareholders` hasta llegar a personas físicas.
+        `ownership_summary` suma lo que cada persona tiene en todas las ramas.
+      properties:
+        ubos:
+          type: array
+          description: Accionistas directos de la empresa verificada.
+          items: { $ref: "#/components/schemas/V2UboNode" }
+        ownership_summary:
+          $ref: "#/components/schemas/V2OwnershipSummary"
+        reconciliation_warnings:
+          type: array
+          description: >
+            Notas en español de la conciliación automática del árbol cuando combina varios
+            documentos (por ejemplo, un certificado de accionistas y las actas). Explican qué
+            documento se usó, qué accionistas se completaron desde un documento anterior y qué
+            porcentajes se corrigieron por número de acciones. Solo aparece cuando la última
+            conciliación dejó notas.
+          items: { type: string }
+
+    V2UboNode:
+      type: object
+      description: >
+        Un accionista del árbol, persona física o empresa. Además de los campos listados,
+        puede traer los campos del formulario de propietarios reales configurado en la
+        cuenta (por ejemplo `email`, `phone`, `occupation`, `birth_date`) y, en personas
+        físicas, los documentos que la verificación les asoció (`identity`, `address`,
+        `fiscal`).
+      additionalProperties: true
+      properties:
+        id: { type: string, description: "Identificador del nodo dentro del árbol." }
+        name: { type: string, description: "Nombre de la persona o razón social de la empresa." }
+        type:
+          type: string
+          description: "`person` para una persona física, `business` para una empresa."
+        id_number:
+          type: string
+          description: "Identificador fiscal o personal declarado (RFC, CURP, NIT, etc.), cuando existe."
+        nationality: { type: string, description: "Nacionalidad declarada." }
+        iso_country_code:
+          type: string
+          nullable: true
+          description: "Código ISO 3166-1 alfa-2 de la nacionalidad, cuando se puede derivar."
+        business_type: { type: string, description: "Tipo societario, solo en empresas." }
+        share_percentage:
+          type: number
+          description: "Porcentaje que este accionista tiene en la empresa inmediatamente superior del árbol (porcentaje local)."
+        effective_percentage:
+          type: number
+          description: >
+            Porcentaje de la empresa verificada que corresponde a este nodo: se multiplican
+            como fracciones los `share_percentage` desde el primer nivel hasta este nodo y el
+            resultado se expresa como porcentaje, con hasta 4 decimales (p. ej. 60 y 50 dan
+            30). En el primer nivel es igual a `share_percentage`. No aparece cuando
+            algún porcentaje del camino falta o no es válido.
+        owner_key:
+          type: string
+          description: >
+            Solo en personas físicas contadas en `ownership_summary.owners`: el `owner_key`
+            del propietario en que se sumó este nodo. Los nodos de la misma persona llevan
+            el mismo `owner_key`.
+        structure_issue_key:
+          type: string
+          description: >
+            Solo en empresas con un problema de estructura: el `issue_key` del elemento
+            de `ownership_summary.structure_issues` que le corresponde.
+        shareholders:
+          type: array
+          description: Accionistas de esta empresa, con el mismo formato. Solo en empresas.
+          items: { $ref: "#/components/schemas/V2UboNode" }
+        documents:
+          type: array
+          description: Archivos adjuntos a este accionista en el formulario.
+          items: { type: object, additionalProperties: true }
+        external_identities:
+          type: object
+          additionalProperties: true
+          description: Resultados de consultas a fuentes oficiales, por ejemplo la validación de CURP en RENAPO.
+        aux: { type: object, additionalProperties: true, description: "Datos auxiliares del formulario." }
+
+    V2OwnershipSummary:
+      type: object
+      description: >
+        Resumen de propiedad por persona física. Una persona que aparece en varias ramas
+        se cuenta una sola vez, con la suma de sus porcentajes efectivos. Las personas se
+        agrupan por `id_number` cuando ambos nodos lo traen, y si no, por nombre. No
+        aparece cuando la verificación no tiene árbol de propietarios reales.
+      properties:
+        threshold_percentage:
+          type: number
+          description: >
+            Umbral para considerar a una persona propietario real: 25 en México y 5 en
+            Colombia, o el `ubos_threshold` configurado en el ítem cuando es menor. El
+            umbral es inclusivo.
+        owners:
+          type: array
+          description: Personas físicas, ordenadas de mayor a menor porcentaje efectivo.
+          items: { $ref: "#/components/schemas/V2OwnershipOwner" }
+        unidentified_percentage:
+          type: number
+          description: >
+            Porcentaje de la empresa verificada que no llega a ninguna persona física
+            identificada: 100 menos la suma de `owners[].effective_percentage`, nunca negativo.
+        structure_issues:
+          type: array
+          description: Empresas del árbol cuyos accionistas directos no suman 100%.
+          items: { $ref: "#/components/schemas/V2OwnershipStructureIssue" }
+        possible_duplicates:
+          type: array
+          description: >
+            Pares de personas que se contaron por separado pero podrían ser la misma, por
+            ejemplo "Juan Manuel Pérez" y "Juan Pérez R.". Nunca se fusionan solas:
+            confírmalo antes de sumar sus porcentajes.
+          items: { $ref: "#/components/schemas/V2OwnershipPossibleDuplicate" }
+
+    V2OwnershipOwner:
+      type: object
+      properties:
+        owner_key:
+          type: string
+          description: >
+            Identificador del propietario dentro de esta respuesta (`o1`, `o2`, …); los nodos
+            del árbol de la misma persona llevan el mismo `owner_key`. Solo es estable dentro
+            de una misma respuesta.
+        name: { type: string, description: "Nombre de la persona." }
+        id_number: { type: string, description: "Identificador de la persona, cuando algún nodo lo trae." }
+        effective_percentage:
+          type: number
+          description: "Suma del porcentaje efectivo de la persona en todas las ramas, con hasta 4 decimales."
+        paths: { type: integer, description: "Número de nodos del árbol que se sumaron en esta persona." }
+        is_ubo:
+          type: boolean
+          description: "`true` cuando `effective_percentage` es igual o mayor que `threshold_percentage`."
+        has_identity_document:
+          type: boolean
+          description: "`true` cuando la verificación tiene una identificación de la persona."
+        has_proof_of_address:
+          type: boolean
+          description: "`true` cuando la verificación tiene un comprobante de domicilio o un estado de cuenta de la persona."
+        has_csf:
+          type: boolean
+          description: "`true` cuando la verificación tiene una constancia de situación fiscal de la persona."
+        proof_of_address_date:
+          type: string
+          format: date
+          description: "Fecha del comprobante de domicilio más reciente. No aparece cuando no hay comprobante."
+        csf_date:
+          type: string
+          format: date
+          description: "Fecha de la constancia de situación fiscal más reciente. No aparece cuando no hay constancia."
+
+    V2OwnershipStructureIssue:
+      type: object
+      properties:
+        issue_key:
+          type: string
+          description: >
+            Identificador del problema dentro de esta respuesta (`s1`, `s2`, …). El nodo de
+            la empresa en el árbol lo lleva como `structure_issue_key`; la empresa verificada
+            no tiene nodo. Solo es estable dentro de una misma respuesta.
+        company_name: { type: string, description: "Empresa cuyos accionistas directos no suman 100%." }
+        path:
+          type: array
+          description: "Nombres de las empresas desde el primer nivel hasta esta empresa. Vacío para la empresa verificada."
+          items: { type: string }
+        sum_percentage: { type: number, description: "Suma de los porcentajes de sus accionistas directos." }
+        kind:
+          type: string
+          enum: [over, under]
+          description: "`over` cuando suman más de 100.01%, `under` cuando suman menos de 99.5%."
+        missing_effective_percentage:
+          type: number
+          description: >
+            Solo en `under`: el faltante expresado como porcentaje de la empresa verificada.
+            No aparece cuando no se conoce el porcentaje efectivo de la empresa.
+
+    V2OwnershipPossibleDuplicate:
+      type: object
+      properties:
+        names:
+          type: array
+          description: Los dos nombres, en el orden de `owners`.
+          items: { type: string }
+          minItems: 2
+          maxItems: 2
+        owner_keys:
+          type: array
+          description: "El `owner_key` de cada nombre, en el mismo orden."
+          items: { type: string }
+          minItems: 2
+          maxItems: 2
+        effective_percentages:
+          type: array
+          description: Porcentaje efectivo de cada nombre, en el mismo orden.
+          items: { type: number }
+          minItems: 2
+          maxItems: 2
+        combined_percentage: { type: number, description: "Suma de los dos porcentajes." }
+        crosses_threshold:
+          type: boolean
+          description: "`true` cuando juntos alcanzan el umbral y ninguno lo alcanza por separado."
 
     V2PublicResponseExternalLookups:
       type: object
@@ -6342,6 +6744,8 @@ components:
             Además de los campos propios del tipo, incluye una llave `cp_<prompt_id>` por cada extracción personalizada con resultado para ese ítem, donde `prompt_id` es el identificador editable de la extracción. Ver [Extracciones personalizadas](/producto/guias/extracciones-personalizadas).
 
             Ese prefijo solo aplica a tipos de documento estándar. Un ítem de un tipo de ítem personalizado (`item_type` con prefijo `cit_`) nunca lleva llaves `cp_`: sus resultados viven en `pipeline`, con la forma del schema `CustomItemTypeItemValue`. Ver [Tipos de ítem personalizados](/producto/guias/tipos-de-item-personalizados#donde-salen-los-resultados).
+
+            En un ítem `siger`, cada elemento de `documents` puede traer `shareholders_source`, que dice si `shareholders` salió del cuadro accionario de un acto o de la página principal de SIGER, con la forma del schema `SigerShareholdersSource`. Ver [Accionistas vigentes desde los actos](/guia-devs/uso-kyb/mexico/items-consultas-publicas#accionistas-desde-actos). Cada accionista de `shareholders` puede traer `type`: `person` (persona física) o `company` (persona moral); no viene cuando no se puede saber. Ver [Tipo de accionista](/guia-devs/uso-kyb/mexico/items-consultas-publicas#tipo-de-accionista).
           type: object
           additionalProperties: true
         item_error:
@@ -6404,6 +6808,8 @@ components:
             Además de los campos propios del tipo, incluye una llave `cp_<prompt_id>` por cada extracción personalizada con resultado para ese ítem, donde `prompt_id` es el identificador editable de la extracción. Ver [Extracciones personalizadas](/producto/guias/extracciones-personalizadas).
 
             Ese prefijo solo aplica a tipos de documento estándar. Un ítem de un tipo de ítem personalizado (`item_type` con prefijo `cit_`) nunca lleva llaves `cp_`: sus resultados viven en `pipeline`, con la forma del schema `CustomItemTypeItemValue`. Ver [Tipos de ítem personalizados](/producto/guias/tipos-de-item-personalizados#donde-salen-los-resultados).
+
+            En un ítem `siger`, cada elemento de `documents` puede traer `shareholders_source`, que dice si `shareholders` salió del cuadro accionario de un acto o de la página principal de SIGER, con la forma del schema `SigerShareholdersSource`. Ver [Accionistas vigentes desde los actos](/guia-devs/uso-kyb/mexico/items-consultas-publicas#accionistas-desde-actos). Cada accionista de `shareholders` puede traer `type`: `person` (persona física) o `company` (persona moral); no viene cuando no se puede saber. Ver [Tipo de accionista](/guia-devs/uso-kyb/mexico/items-consultas-publicas#tipo-de-accionista).
           type: object
           additionalProperties: true
         item_error:
@@ -6569,6 +6975,110 @@ components:
         sigerValue:
           type: object
           description: Objeto SIGER serializado
+
+    SigerCapitalAmount:
+      type: object
+      properties:
+        shares: { type: number, description: "Acciones o partes sociales." }
+        pesos: { type: number, description: "Monto en pesos." }
+
+    SigerShareholdersSource:
+      type: object
+      description: |
+        Llave `shareholders_source` de cada elemento de `item_value.documents` en un ítem `siger`. Dice de dónde salió el arreglo `shareholders` de ese documento.
+
+        Cuando termina el análisis FME, Trébol revisa los actos que pueden traer cuadro accionario (formatos M2, M3, M4, M8, M26 y M47 con PDF y con eventos de accionistas o de capital; los formatos M4, M8 y M47 entran aunque no tengan esos eventos), del más reciente al más antiguo según su fecha efectiva, y toma el primero cuya lista pasa las validaciones de completitud. Si ninguno pasa, se mantienen los socios de la página principal de SIGER.
+
+        El cálculo corre en un proceso aparte cuando termina el análisis FME. Trébol espera a que termine para enviar el webhook `verification_item.v2.completed` del ítem y para finalizar la verificación; si consultas el ítem antes del webhook, la llave puede no venir. Si el cálculo falla o no termina en 15 minutos, el webhook sale con los socios de la página principal y el flag `extraction_failed` o `extraction_incomplete`. Detalle completo en [Accionistas vigentes desde los actos](/guia-devs/uso-kyb/mexico/items-consultas-publicas#accionistas-desde-actos).
+      required: [origin, flags, rejected_candidates, extracted_at]
+      properties:
+        origin:
+          type: string
+          enum: [act, main_page]
+          description: |
+            `act`: `shareholders` se reemplazó por el cuadro accionario de un acto. `main_page`: ningún acto pasó las validaciones (o no hubo candidatos) y se mantienen los socios de la página principal de SIGER.
+        document_number:
+          type: string
+          description: "`document_number` del acto del que sale el cuadro. Solo con `origin: act`."
+        pre_coded_form:
+          type: string
+          description: "Formato del acto del que sale el cuadro (por ejemplo `M2 - Asamblea`). Solo con `origin: act`."
+        effective_date:
+          type: string
+          nullable: true
+          description: "Fecha efectiva del acto, `YYYY-MM-DD`. Solo con `origin: act`."
+        effective_date_source:
+          type: string
+          enum: [assembly, protocolization, registration]
+          description: |
+            De dónde salió `effective_date`: `assembly` (fecha de la asamblea), `protocolization` (fecha de protocolización del acta) o `registration` (fecha de inscripción). Se usa la primera disponible en ese orden. Si el acto no tiene ninguna fecha válida, `effective_date` llega en `null` y este campo en `registration`. Solo con `origin: act`.
+        stated_capital:
+          type: object
+          description: |
+            Capital que declara el acta después de sus acuerdos, separado según la etiqueta que acompaña cada cifra. Solo vienen las partes que el acta declara; la llave no viene si el acta no declara capital. Solo con `origin: act`.
+          properties:
+            fixed:
+              allOf:
+                - $ref: "#/components/schemas/SigerCapitalAmount"
+              description: Capital fijo (o capital mínimo).
+            variable:
+              allOf:
+                - $ref: "#/components/schemas/SigerCapitalAmount"
+              description: Capital variable.
+            total:
+              allOf:
+                - $ref: "#/components/schemas/SigerCapitalAmount"
+              description: Capital declarado sin indicar si es fijo o variable.
+        flags:
+          type: array
+          description: |
+            Con `origin: act`, alertas informativas: el cuadro pasó las validaciones de completitud, pero conviene revisarlo. Con `origin: main_page`, vacío salvo cuando el cálculo no terminó (`extraction_incomplete` o `extraction_failed`).
+
+            - `no_stated_capital`: el acta no declara capital; la lista se validó solo contra el renglón de "Total" de la tabla.
+            - `incomplete_resulting_holding`: el acta describe un movimiento que cambia la tenencia (admisión de un socio, cesión de acciones, capitalización de deuda) y la lista no lo refleja por completo.
+            - `partial_list`: algún accionista aparece sin acciones ni valor.
+            - `unnamed_rows`: hay renglones con acciones o valor pero sin nombre.
+            - `unequal_share_values`: el valor en pesos por acción difiere en más de 1% entre accionistas. Solo aparece cuando todos los accionistas tienen `shares` y `total` mayores a 0; en ese caso calcula la participación con `total`, no con `shares`. Sin este flag, usa `shares` si todos los accionistas lo tienen mayor a 0; si no, `total` si todos lo tienen mayor a 0; si ninguno de los dos está completo, la participación no se puede calcular con la lista.
+            - `later_capital_event_without_list`: un acto candidato más reciente registra compraventa de acciones o modificación de capital, pero su cuadro no pasó las validaciones (aparece en `rejected_candidates`). El cuadro puede estar desactualizado.
+            - `older_than_10_years`: el acto del que sale el cuadro tiene más de 10 años, contados por año.
+            - `extraction_incomplete`: solo con `origin: main_page`. El cálculo no terminó en 15 minutos (por ejemplo, porque la lectura de los PDFs falló varias veces seguidas) y se mantienen los socios de la página principal sin haber revisado todos los actos candidatos. `rejected_candidates` llega vacío.
+            - `extraction_failed`: solo con `origin: main_page`. El cálculo falló por un error interno y se mantienen los socios de la página principal. `rejected_candidates` llega vacío.
+          items:
+            type: string
+            enum:
+              - no_stated_capital
+              - incomplete_resulting_holding
+              - partial_list
+              - unnamed_rows
+              - unequal_share_values
+              - later_capital_event_without_list
+              - older_than_10_years
+              - extraction_incomplete
+              - extraction_failed
+        rejected_candidates:
+          type: array
+          description: Actos candidatos que se descartaron, del más reciente al más antiguo.
+          items:
+            type: object
+            properties:
+              document_number: { type: string }
+              effective_date: { type: string, nullable: true }
+              failed_checks:
+                type: array
+                description: |
+                  Validaciones de completitud que el acto no pasó:
+
+                  - `empty_or_error`: el acto no trae una lista con acciones ni valor, o la lectura del PDF falló.
+                  - `low_capital_coverage`: la suma de la lista cubre menos del 95% del capital que declara el acta (cada parte, fija, variable o total, se compara por separado).
+                  - `rows_total_mismatch`: la suma de los renglones difiere en más de 1% del renglón de "Total" de la tabla.
+                  - `unverifiable`: el acta no declara capital y la tabla no tiene renglón de "Total".
+                items:
+                  type: string
+                  enum: [empty_or_error, low_capital_coverage, rows_total_mismatch, unverifiable]
+        extracted_at:
+          type: string
+          format: date-time
+          description: Fecha y hora en que se guardó el resultado.
 
     CompanyDetailsFieldString:
       allOf:
