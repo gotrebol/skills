@@ -274,6 +274,22 @@ Para extraer poderes legales de personas específicas:
 | `powers` | Extrae facultades legales del poder notarial |
 | `doc_validation` | Limita la verificación a validar documentos de la persona |
 
+### Firma conjunta: `joint_signature`
+
+Un poder mancomunado (`signature_type: "joint"`) requiere la firma de más de una persona, siempre o solo en ciertos casos, por ejemplo a partir de un monto. `joint_signature` indica quién más puede firmar y cuántas firmas adicionales se necesitan. Viene en `key_people[].roles[].powers[]`, en `GET /v2/verifications/{verification-id}/people`.
+
+| Respuesta | Significado |
+|---|---|
+| `has_power: false` | No tiene el poder |
+| `has_power: true` y `joint_signature: null` | Firma sola |
+| `signers` con `type: "person"` | Personas, por `people_id`; si es `null`, por `names` |
+| `signers` con `type: "group"` | Integrantes del grupo en `value`. `board_members`, `executives` y `auditors` están en `signatory_groups[value]`. `proxies` está en `key_people`: roles `proxies` con el mismo poder y cuyo evento más reciente no sea `removal` |
+| `signers: []` | Se necesita otra firma y no se sabe de quién. El caso requiere revisión |
+
+- `required` no cuenta a quien tiene el poder, aunque aparezca en el grupo. `-1` = todos los de `signers`.
+- Si no hay suficientes personas para cumplir `required`, el caso requiere revisión.
+- Muestra siempre `limits_description` junto a `joint_signature`: los montos, las autorizaciones previas y otros requisitos solo están en ese texto.
+
 ## Carga directa (cuando no tienes `file_url` accesible)
 
 Si tu archivo está en almacenamiento privado (S3 con TTL corto, generación dinámica) y no puedes pasar un `file_url` accesible 5 minutos, usa carga directa: Trébol te entrega un `upload_url` por item, tú subes el archivo directamente, Trébol procesa.

@@ -4,6 +4,15 @@ Historial de cambios al skill de Trébol distribuido vía [skills.sh](https://ww
 
 Los integradores pueden preguntarle a su asistente con IA *"¿qué cambió en la última versión del skill de Trébol?"* y recibir un resumen consultando este archivo.
 
+## Fecha por confirmar
+
+- **Nuevo campo `joint_signature` en `/people`**: indica quién más puede firmar un poder mancomunado y cuántas firmas adicionales se necesitan. Viene en `key_people[].roles[].powers[]`. Impacto en integraciones:
+  - `signers` trae personas (`names`, `people_id`) o grupos (`value`). Llega vacío si no se sabe quién más debe firmar.
+  - `required` no cuenta a quien tiene el poder. `-1` = todos los de `signers`.
+  - Es `null` si la persona firma sola (`has_power: true`) o no tiene el poder (`has_power: false`).
+  - No incluye montos ni autorizaciones previas: muestra también `limits_description`.
+  - Cambio aditivo: `signature_type` y `limits_description` no cambian.
+
 ## 2026-12-17
 
 - **Estado de los accionistas en el ítem `siger`**: cada documento trae `shareholders_status`, que dice si `shareholders` ya es definitivo. Impacto en integraciones:

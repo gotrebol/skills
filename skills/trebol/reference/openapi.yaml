@@ -54,6 +54,8 @@ tags:
     description: Endpoints para crear y gestionar tipos de ítem personalizados con procesos configurables de clasificación, validación y extracción.
   - name: Síntesis de Dictamen
     description: Endpoints para ejecutar bajo demanda la Síntesis de Dictamen (`findings`) de una verificación.
+  - name: Propietarios reales en SIGER
+    description: Endpoints para buscar en SIGER los propietarios reales de una verificación, a partir de los accionistas de su ítem `siger`.
 
 paths:
   /verifications:
@@ -890,7 +892,7 @@ paths:
                           validation_result: false
                       item_type_validation_result:
                         - validation_result: true
-                          reason: "The document is a \"Constancia de Situación Fiscal\" issued by the \"SERVICIO DE ADMINISTRACIÓN TRIBUTARIA\" for a persona moral, with the RFC, \"idCIF\", tax regime, fiscal address and a QR code, which are all strong indicators of a CSF."
+                          reason: 'The document is a "Constancia de Situación Fiscal" issued by the "SERVICIO DE ADMINISTRACIÓN TRIBUTARIA" for a persona moral, with the RFC, "idCIF", tax regime, fiscal address and a QR code, which are all strong indicators of a CSF.'
                     tag: null
                     item_scope: "advanced"
                     tags: {}
@@ -911,7 +913,7 @@ paths:
                           validation_result: true
                       item_type_validation_result:
                         - validation_result: false
-                          reason: "The document is a CFE electricity bill (\"Comisión Federal de Electricidad\") for \"COMERCIALIZADORA TRÉBOL DEMO, S.A. DE C.V.\", with the service number, billing period, consumption history and amount due. It is a proof of address, not a bank statement: it has no bank name, CLABE, account number or transaction detail."
+                          reason: 'The document is a CFE electricity bill ("Comisión Federal de Electricidad") for "COMERCIALIZADORA TRÉBOL DEMO, S.A. DE C.V.", with the service number, billing period, consumption history and amount due. It is a proof of address, not a bank statement: it has no bank name, CLABE, account number or transaction detail.'
                     tag: null
                     item_scope: "advanced"
                     tags: {}
@@ -1240,6 +1242,7 @@ paths:
         - `documents`: Documentos asociados a la verificación
         - `sources`: Fuentes de información (items) que alimentan la verificación
         - `ubos`: Propietarios reales. Árbol de accionistas hasta llegar a personas físicas, con el porcentaje efectivo de cada nodo y un resumen por persona. Ver el schema `V2UbosData`.
+        - `siger_ubos`: Propietarios reales encontrados en SIGER. Misma forma que `ubos`, más el estado de la búsqueda, sus flags y las empresas que no se pudieron resolver. Solo trae datos si la búsqueda se inició, con `POST /verifications/{verification-id}/siger-ubos` o con la opción `options.siger_ubos` al crear la verificación. Ver [Búsqueda de propietarios reales en SIGER](/guia-devs/uso-kyb/mexico/items-consultas-publicas#siger-ubos).
         - `external-lookups`: Evidencia de auditoría de las consultas a fuentes públicas (SAT, RENAPO, INE, SIGER). Ver [Consultas públicas externas](/guia-devs/monitorear/consultas-publicas-externas).
 
         **Fuentes (`sources`) y extracciones personalizadas:** cuando la cuenta tiene una extracción personalizada activa para el tipo de ítem correspondiente, cada elemento en `data.sources` puede incluir una llave `cp_<prompt_id>` por cada extracción con resultado, donde `prompt_id` es el identificador editable de la extracción personalizada y el valor es el JSON extraído según el esquema de la versión en uso. Más detalle en la guía [Extracciones personalizadas](/producto/guias/extracciones-personalizadas). Los ítems de tipos de ítem personalizados (`cit_*`) no exponen aquí sus resultados: se leen desde el ítem, en `item_value.pipeline`. Ver [Tipos de ítem personalizados](/producto/guias/tipos-de-item-personalizados#donde-salen-los-resultados).
@@ -1279,6 +1282,7 @@ paths:
                 documents,
                 sources,
                 ubos,
+                siger_ubos,
                 external-lookups,
               ]
         - name: with_citations
@@ -1311,6 +1315,8 @@ paths:
                     $ref: "#/components/schemas/V2PublicResponseSources"
                   - title: "Propietarios reales"
                     $ref: "#/components/schemas/V2PublicResponseUbos"
+                  - title: "Propietarios reales en SIGER"
+                    $ref: "#/components/schemas/V2PublicResponseSigerUbos"
                   - title: "Consultas públicas externas"
                     $ref: "#/components/schemas/V2PublicResponseExternalLookups"
               examples:
@@ -1362,6 +1368,8 @@ paths:
                   $ref: "#/components/examples/V2SourcesExample"
                 ubos:
                   $ref: "#/components/examples/V2UbosExample"
+                siger_ubos:
+                  $ref: "#/components/examples/V2SigerUbosExample"
                 external-lookups:
                   $ref: "#/components/examples/V2ExternalLookupsExample"
         "401":
@@ -1389,6 +1397,7 @@ paths:
         - `documents`: Documentos asociados a la verificación
         - `sources`: Fuentes de información (items) que alimentan la verificación
         - `ubos`: Propietarios reales. Árbol de accionistas hasta llegar a personas físicas, con el porcentaje efectivo de cada nodo y un resumen por persona. Ver el schema `V2UbosData`.
+        - `siger_ubos`: Propietarios reales encontrados en SIGER. Misma forma que `ubos`, más el estado de la búsqueda, sus flags y las empresas que no se pudieron resolver. Solo trae datos si la búsqueda se inició, con `POST /verifications/{verification-id}/siger-ubos` o con la opción `options.siger_ubos` al crear la verificación. Ver [Búsqueda de propietarios reales en SIGER](/guia-devs/uso-kyb/mexico/items-consultas-publicas#siger-ubos).
         - `external-lookups`: Evidencia de auditoría de las consultas a fuentes públicas (SAT, RENAPO, INE, SIGER). Ver [Consultas públicas externas](/guia-devs/monitorear/consultas-publicas-externas).
 
         **Fuentes (`sources`) y extracciones personalizadas:** cuando la cuenta tiene una extracción personalizada activa para el tipo de ítem correspondiente, cada elemento en `data.sources` puede incluir una llave `cp_<prompt_id>` por cada extracción con resultado, donde `prompt_id` es el identificador editable de la extracción personalizada y el valor es el JSON extraído según el esquema de la versión en uso. Más detalle en la guía [Extracciones personalizadas](/producto/guias/extracciones-personalizadas). Los ítems de tipos de ítem personalizados (`cit_*`) no exponen aquí sus resultados: se leen desde el ítem, en `item_value.pipeline`. Ver [Tipos de ítem personalizados](/producto/guias/tipos-de-item-personalizados#donde-salen-los-resultados).
@@ -1428,6 +1437,7 @@ paths:
                 documents,
                 sources,
                 ubos,
+                siger_ubos,
                 external-lookups,
               ]
         - name: with_citations
@@ -1460,6 +1470,8 @@ paths:
                     $ref: "#/components/schemas/V2PublicResponseSources"
                   - title: "Propietarios reales"
                     $ref: "#/components/schemas/V2PublicResponseUbos"
+                  - title: "Propietarios reales en SIGER"
+                    $ref: "#/components/schemas/V2PublicResponseSigerUbos"
                   - title: "Consultas públicas externas"
                     $ref: "#/components/schemas/V2PublicResponseExternalLookups"
               examples:
@@ -1475,6 +1487,8 @@ paths:
                   $ref: "#/components/examples/V2SourcesExample"
                 ubos:
                   $ref: "#/components/examples/V2UbosExample"
+                siger_ubos:
+                  $ref: "#/components/examples/V2SigerUbosExample"
                 external-lookups:
                   $ref: "#/components/examples/V2ExternalLookupsExample"
         "401":
@@ -1809,7 +1823,8 @@ paths:
                   summary: pending_documents
                   value:
                     error_code: "pending_documents"
-                    pending_items: ["Acta constitutiva", "constancia_situacion_fiscal_mx"]
+                    pending_items:
+                      ["Acta constitutiva", "constancia_situacion_fiscal_mx"]
                     message: "Findings cannot run yet: some required documents are still uploading or being processed."
                 AlreadyScheduled:
                   summary: already_scheduled
@@ -1822,6 +1837,120 @@ paths:
                     error_code: "recently_run"
                     retry_after_seconds: 240
                     message: "Findings were recalculated moments ago. Try again in 240 seconds."
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+      security:
+        - ApiKeyAuth: []
+
+  /verifications/{verification-id}/siger-ubos:
+    post:
+      tags:
+        - Propietarios reales en SIGER
+      summary: Iniciar la búsqueda de propietarios reales en SIGER
+      description: |
+        Busca en SIGER a los propietarios reales de la empresa verificada. Parte de los accionistas del ítem `siger` de la verificación. Cada accionista que es empresa se busca en SIGER, y después sus propios accionistas, nivel por nivel. Los porcentajes se multiplican a lo largo de cada cadena y se suman cuando una persona aparece en varias ramas.
+
+        Las empresas que se consultan en el camino son internas: no aparecen como ítems de la verificación.
+
+        **Requisito.** La verificación debe tener un ítem `siger`. No necesitas ninguna opción extra en ese ítem: si su cuadro accionario todavía no está listo, la búsqueda lo pide y espera hasta 1 hora, contada desde la llamada, a que el ítem `siger` termine y tenga cuadro accionario. Si la consulta SIGER puede tardar más, llama al endpoint cuando recibas `verification_item.v2.completed` del ítem `siger`, o usa la opción `options.siger_ubos` al crear la verificación.
+
+        **La respuesta es asíncrona.** El endpoint responde `202` y agrega a la verificación un ítem opcional `siger_ubos`. Si la verificación ya estaba finalizada y todavía no tenía ítem `siger_ubos`, se reabre: su `status` vuelve a `pending` mientras dura la búsqueda. Cuando la búsqueda termina, la verificación se finaliza de nuevo y se emite otra vez el webhook `verification.v2.finished`. Si ya tenía una búsqueda terminada, una nueva llamada inicia otra búsqueda en el mismo ítem: la verificación no se reabre, no se emite otra vez `verification.v2.finished` y el resultado anterior se borra mientras corre la nueva. La búsqueda tarda minutos: las empresas que ya están en la caché de SIGER de Trébol se resuelven en segundos, y cada empresa nueva tarda unos minutos.
+
+        **Es idempotente.** Mientras una búsqueda está en curso, otra llamada devuelve esa misma búsqueda con `created: false`.
+
+        **Para saber que terminó**, escucha el [webhook](/guia-devs/webhooks#verification_item-v2-completed) `verification_item.v2.completed` con `item_type: "siger_ubos"`. También puedes consultar `item_value.status` del ítem en `GET /verifications/{verification-id}` hasta que sea `siger_ubos_finished` o `siger_ubos_failed`. Después lee el resultado en `GET /v2/verifications/{verification-id}/siger_ubos`.
+
+        La estructura del resultado y el significado de cada flag están en [Búsqueda de propietarios reales en SIGER](/guia-devs/uso-kyb/mexico/items-consultas-publicas#siger-ubos).
+
+        | Status | `code` | Qué pasó | Qué hacer |
+        | --- | --- | --- | --- |
+        | `400` | `BAD_REQUEST` | Un parámetro del body está fuera de rango o no es del tipo esperado. | Corrige el valor que indica `message`. Los campos que no reconoce se ignoran sin error: revisa que los nombres estén en snake_case. |
+        | `404` | `NOT_FOUND` | La verificación no existe o pertenece a otra cuenta. | Revisa el id de la verificación. |
+        | `409` | `siger_required` | La verificación no tiene ítem `siger`. | La búsqueda parte de sus accionistas. Agrega un ítem `siger` a la verificación (en `items` al crearla, en su flujo, o con `PUT /verifications/{verification-id}/add-items`) y vuelve a llamar. |
+
+        Para los códigos de error generales de la API (`401`, `500`), consulta [Errores](/guia-devs/errores).
+
+        ### Ejemplo
+
+        ```bash
+        curl -X POST "https://api.gotrebol.com/verifications/{verification-id}/siger-ubos" \
+          -H "x-api-key: TU_API_KEY" \
+          -H "Content-Type: application/json" \
+          -d '{ "threshold_percentage": 25, "max_depth": 4 }'
+        ```
+
+        Sustituye `{verification-id}` por el id de tu verificación y `TU_API_KEY` por tu API key. El body es opcional: sin él, la búsqueda usa los valores por defecto.
+      operationId: iniciarBusquedaPropietariosRealesSiger
+      # Pin an ASCII slug: Mintlify builds the default URL from the accented tag + summary.
+      x-mint:
+        href: "/api-reference/propietarios-reales-en-siger/iniciar-busqueda-de-propietarios-reales-en-siger"
+      parameters:
+        - $ref: "#/components/parameters/verificationIdParam"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SigerUbosRunRequest"
+            example:
+              threshold_percentage: 25
+              floor_percentage: 5
+              max_depth: 4
+              max_nodes: 30
+      responses:
+        "202":
+          description: Búsqueda iniciada, o búsqueda en curso devuelta.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SigerUbosRunAccepted"
+              examples:
+                Created:
+                  summary: Búsqueda nueva
+                  value:
+                    run_id: 812
+                    item_id: 455120
+                    created: true
+                AlreadyRunning:
+                  summary: Búsqueda ya en curso
+                  value:
+                    run_id: 812
+                    item_id: 455120
+                    created: false
+        "400":
+          description: Un parámetro del body no es válido. `message` dice cuál y por qué.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                OutOfRange:
+                  summary: Fuera de rango
+                  value:
+                    success: false
+                    message: "max_depth must be a number between 1 and 6"
+                    code: BAD_REQUEST
+                    timestamp: "2026-12-17T12:34:56.000Z"
+                NotInteger:
+                  summary: No es entero
+                  value:
+                    success: false
+                    message: "max_depth must be an integer"
+                    code: BAD_REQUEST
+                    timestamp: "2026-12-17T12:34:56.000Z"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "409":
+          description: La verificación no tiene ítem `siger`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SigerUbosRunConflict"
+              example:
+                code: "siger_required"
+                message: "The verification has no SIGER lookup; the UBO search starts from its shareholders."
         "500":
           $ref: "#/components/responses/InternalServerError"
       security:
@@ -5037,6 +5166,128 @@ components:
             tag: "empresa-ejemplo-001"
             status: "finished"
 
+    V2SigerUbosExample:
+      summary: siger_ubos
+      value:
+        success: true
+        data:
+          status: "siger_ubos_finished"
+          computed_at: "2026-12-17T16:05:12.000Z"
+          threshold_percentage: 25
+          ubos:
+            - name: "HOLDING EJEMPLO SA DE CV"
+              type: "company"
+              id_number: "HEJ100101AB1"
+              share_percentage: 60
+              effective_percentage: 60
+              node_id: 2
+              status: "done"
+              documents: []
+              external_identities: {}
+              aux: {}
+              shareholders:
+                - name: "ANA LOPEZ RUIZ"
+                  type: "person"
+                  id_number: "LORA800101AB2"
+                  share_percentage: 50
+                  effective_percentage: 30
+                  owner_key: "o2"
+                  documents: []
+                  external_identities: {}
+                  aux: {}
+                - name: "CARLOS MENDEZ SOTO"
+                  type: "person"
+                  id_number: "MESC750505CD3"
+                  share_percentage: 50
+                  effective_percentage: 30
+                  owner_key: "o1"
+                  documents: []
+                  external_identities: {}
+                  aux: {}
+            - name: "INVERSIONES DEMO SA DE CV"
+              type: "company"
+              share_percentage: 20
+              effective_percentage: 20
+              node_id: 3
+              status: "inconclusive"
+              inconclusive_reason: "not_found_in_siger"
+              structure_issue_key: "s1"
+              documents: []
+              external_identities: {}
+              aux: {}
+              shareholders: []
+            - name: "CARLOS MENDEZ SOTO"
+              type: "person"
+              id_number: "MESC750505CD3"
+              share_percentage: 10
+              effective_percentage: 10
+              owner_key: "o1"
+              documents: []
+              external_identities: {}
+              aux: {}
+            - name: "LUIS HERRERA GOMEZ"
+              type: "person"
+              share_percentage: 10
+              effective_percentage: 10
+              owner_key: "o3"
+              documents: []
+              external_identities: {}
+              aux: {}
+          ownership_summary:
+            threshold_percentage: 25
+            owners:
+              - owner_key: "o1"
+                name: "CARLOS MENDEZ SOTO"
+                id_number: "MESC750505CD3"
+                effective_percentage: 40
+                paths: 2
+                is_ubo: true
+                possible_ubo: false
+                has_identity_document: false
+                has_proof_of_address: false
+                has_csf: false
+              - owner_key: "o2"
+                name: "ANA LOPEZ RUIZ"
+                id_number: "LORA800101AB2"
+                effective_percentage: 30
+                paths: 1
+                is_ubo: true
+                possible_ubo: false
+                has_identity_document: false
+                has_proof_of_address: false
+                has_csf: false
+              - owner_key: "o3"
+                name: "LUIS HERRERA GOMEZ"
+                effective_percentage: 10
+                paths: 1
+                is_ubo: false
+                possible_ubo: true
+                has_identity_document: false
+                has_proof_of_address: false
+                has_csf: false
+            unidentified_percentage: 20
+            unresolved_percentage: 20
+            structure_issues:
+              - issue_key: "s1"
+                company_name: "INVERSIONES DEMO SA DE CV"
+                path: ["INVERSIONES DEMO SA DE CV"]
+                sum_percentage: 0
+                kind: "under"
+                missing_effective_percentage: 20
+            possible_duplicates: []
+          flags: ["possible_unconfirmed_ubos"]
+          inconclusive:
+            - node_id: 3
+              legal_name: "INVERSIONES DEMO SA DE CV"
+              path: ["INVERSIONES DEMO SA DE CV"]
+              reason: "not_found_in_siger"
+        meta:
+          section: "siger_ubos"
+          verification:
+            id: "00000000-0000-4000-8000-000000000001"
+            tag: "empresa-ejemplo-001"
+            status: "finished"
+
     V2ExternalLookupsExample:
       summary: external-lookups
       value:
@@ -5179,6 +5430,7 @@ components:
               sources,
               ubos,
               external-lookups,
+              siger_ubos,
             ]
         verification:
           $ref: "#/components/schemas/V2VerificationMeta"
@@ -5408,7 +5660,11 @@ components:
         duration: { type: number }
         powers:
           type: array
-          items: { type: object, additionalProperties: true }
+          items:
+            type: object
+            additionalProperties: true
+            properties:
+              joint_signature: { $ref: "#/components/schemas/JointSignature" }
         source: { $ref: "#/components/schemas/V2PublicSource" }
         powers_due_date: { type: string, nullable: true }
         powers_due_date_source:
@@ -6218,6 +6474,7 @@ components:
               curp,
               lista_nominal,
               commercial_registry,
+              beneficial_owners,
             ]
         agency_name:
           {
@@ -6305,8 +6562,16 @@ components:
         `fiscal`).
       additionalProperties: true
       properties:
-        id: { type: string, description: "Identificador del nodo dentro del árbol." }
-        name: { type: string, description: "Nombre de la persona o razón social de la empresa." }
+        id:
+          {
+            type: string,
+            description: "Identificador del nodo dentro del árbol.",
+          }
+        name:
+          {
+            type: string,
+            description: "Nombre de la persona o razón social de la empresa.",
+          }
         type:
           type: string
           description: "`person` para una persona física, `business` para una empresa."
@@ -6318,7 +6583,8 @@ components:
           type: string
           nullable: true
           description: "Código ISO 3166-1 alfa-2 de la nacionalidad, cuando se puede derivar."
-        business_type: { type: string, description: "Tipo societario, solo en empresas." }
+        business_type:
+          { type: string, description: "Tipo societario, solo en empresas." }
         share_percentage:
           type: number
           description: "Porcentaje que este accionista tiene en la empresa inmediatamente superior del árbol (porcentaje local)."
@@ -6353,7 +6619,12 @@ components:
           type: object
           additionalProperties: true
           description: Resultados de consultas a fuentes oficiales, por ejemplo la validación de CURP en RENAPO.
-        aux: { type: object, additionalProperties: true, description: "Datos auxiliares del formulario." }
+        aux:
+          {
+            type: object,
+            additionalProperties: true,
+            description: "Datos auxiliares del formulario.",
+          }
 
     V2OwnershipSummary:
       type: object
@@ -6400,11 +6671,19 @@ components:
             del árbol de la misma persona llevan el mismo `owner_key`. Solo es estable dentro
             de una misma respuesta.
         name: { type: string, description: "Nombre de la persona." }
-        id_number: { type: string, description: "Identificador de la persona, cuando algún nodo lo trae." }
+        id_number:
+          {
+            type: string,
+            description: "Identificador de la persona, cuando algún nodo lo trae.",
+          }
         effective_percentage:
           type: number
           description: "Suma del porcentaje efectivo de la persona en todas las ramas, con hasta 4 decimales."
-        paths: { type: integer, description: "Número de nodos del árbol que se sumaron en esta persona." }
+        paths:
+          {
+            type: integer,
+            description: "Número de nodos del árbol que se sumaron en esta persona.",
+          }
         is_ubo:
           type: boolean
           description: "`true` cuando `effective_percentage` es igual o mayor que `threshold_percentage`."
@@ -6435,12 +6714,20 @@ components:
             Identificador del problema dentro de esta respuesta (`s1`, `s2`, …). El nodo de
             la empresa en el árbol lo lleva como `structure_issue_key`; la empresa verificada
             no tiene nodo. Solo es estable dentro de una misma respuesta.
-        company_name: { type: string, description: "Empresa cuyos accionistas directos no suman 100%." }
+        company_name:
+          {
+            type: string,
+            description: "Empresa cuyos accionistas directos no suman 100%.",
+          }
         path:
           type: array
           description: "Nombres de las empresas desde el primer nivel hasta esta empresa. Vacío para la empresa verificada."
           items: { type: string }
-        sum_percentage: { type: number, description: "Suma de los porcentajes de sus accionistas directos." }
+        sum_percentage:
+          {
+            type: number,
+            description: "Suma de los porcentajes de sus accionistas directos.",
+          }
         kind:
           type: string
           enum: [over, under]
@@ -6472,10 +6759,243 @@ components:
           items: { type: number }
           minItems: 2
           maxItems: 2
-        combined_percentage: { type: number, description: "Suma de los dos porcentajes." }
+        combined_percentage:
+          { type: number, description: "Suma de los dos porcentajes." }
         crosses_threshold:
           type: boolean
           description: "`true` cuando juntos alcanzan el umbral y ninguno lo alcanza por separado."
+
+    V2PublicResponseSigerUbos:
+      type: object
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: "#/components/schemas/V2SigerUbosData" }
+        meta: { $ref: "#/components/schemas/V2Meta" }
+
+    V2SigerUbosData:
+      type: object
+      description: >
+        Resultado de la búsqueda de propietarios reales en SIGER, con la misma forma que la
+        sección `ubos` más los campos de la búsqueda. Lee la búsqueda más reciente de la
+        verificación. Si nunca se inició una, solo trae `ubos`, `flags` e `inconclusive`
+        vacíos. Ver [Búsqueda de propietarios reales en SIGER](/guia-devs/uso-kyb/mexico/items-consultas-publicas#siger-ubos).
+      properties:
+        status:
+          type: string
+          enum:
+            [
+              siger_ubos_waiting_base,
+              siger_ubos_running,
+              siger_ubos_finished,
+              siger_ubos_failed,
+            ]
+          description: >
+            Estado de la búsqueda. `siger_ubos_waiting_base`: espera el cuadro accionario del
+            ítem `siger`. `siger_ubos_running`: en curso. `siger_ubos_finished`: terminó.
+            `siger_ubos_failed`: falló; la causa está en `failure_reason`.
+        computed_at:
+          type: string
+          format: date-time
+          description: Fecha y hora (ISO 8601) en que se guardó el resultado.
+        threshold_percentage:
+          type: number
+          description: Umbral usado para considerar a una persona propietario real. El umbral es inclusivo.
+        ubos:
+          type: array
+          description: >
+            Árbol de propiedad: el primer nivel son los accionistas directos de la empresa
+            verificada y cada empresa anida los suyos en `shareholders`. Vacío cuando la
+            búsqueda falló o todavía no termina.
+          items: { $ref: "#/components/schemas/V2SigerUboNode" }
+        ownership_summary:
+          $ref: "#/components/schemas/V2SigerOwnershipSummary"
+        flags:
+          type: array
+          description: Alertas sobre el resultado. Ver la tabla de flags en la guía.
+          items:
+            type: string
+            enum:
+              [
+                root_partial_list,
+                root_multiple_folios,
+                unvalidated_node_composition,
+                incomplete_node_composition,
+                tree_truncated,
+                possible_unconfirmed_ubos,
+              ]
+        inconclusive:
+          type: array
+          description: Empresas del árbol que la búsqueda no resolvió, incluidas las que no abrió por `below_floor`.
+          items: { $ref: "#/components/schemas/V2SigerUbosInconclusive" }
+        failure_reason:
+          type: string
+          enum: [base_siger_no_data, base_no_composition]
+          description: >
+            Solo cuando `status` es `siger_ubos_failed`. `base_siger_no_data`: el ítem
+            `siger` terminó sin documentos de la empresa (no la encontró o la consulta
+            falló), o ya no existe. `base_no_composition`: el ítem `siger` no terminó o no
+            tiene cuadro accionario 1 hora después de iniciar la búsqueda.
+
+    V2SigerUboNode:
+      description: >
+        Un nodo del árbol, con los campos de `V2UboNode`. `type` es `person` o `company`.
+        En personas, `id_number` es el RFC o, si no lo hay, la CURP, cuando el acto la trae,
+        y `identity`, `fiscal` y `address` son los documentos de la verificación asociados a
+        la persona, igual que en la sección `ubos`. En empresas, `id_number` es el RFC
+        cuando se conoce y se suman `node_id`, `status` e `inconclusive_reason`. Los nodos
+        de `shareholders` tienen esta misma forma.
+      allOf:
+        - $ref: "#/components/schemas/V2UboNode"
+        - type: object
+          properties:
+            node_id:
+              type: number
+              description: Solo en empresas. Identificador de la empresa dentro de la búsqueda; es el mismo `node_id` de `inconclusive`.
+            status:
+              type: string
+              enum: [done, inconclusive, below_floor, cycle]
+              description: >
+                Solo en empresas. `done`: se resolvió y sus accionistas están en
+                `shareholders`. `inconclusive`: no se pudo resolver; el motivo está en
+                `inconclusive_reason`. `below_floor`: no se abrió porque su porcentaje
+                indirecto no llega a `floor_percentage`. `cycle`: propiedad circular, se corta
+                en la primera repetición.
+            inconclusive_reason:
+              type: string
+              enum:
+                [
+                  below_floor,
+                  max_depth,
+                  max_nodes,
+                  cycle,
+                  tree_limit,
+                  foreign_company,
+                  not_found_in_siger,
+                  siger_failed,
+                  no_shareholder_list,
+                  timeout,
+                ]
+              description: Solo en empresas que no se resolvieron. Ver la tabla de motivos en la guía.
+            shareholders:
+              type: array
+              description: Accionistas de esta empresa, con este mismo formato. Solo en empresas.
+              items: { $ref: "#/components/schemas/V2SigerUboNode" }
+
+    V2SigerOwnershipSummary:
+      description: >
+        Resumen de propiedad por persona física, con los campos de `V2OwnershipSummary`.
+        `owners` incluye a todas las personas físicas identificadas, no solo a los
+        propietarios reales: `is_ubo` marca a las que alcanzan el umbral.
+      allOf:
+        - $ref: "#/components/schemas/V2OwnershipSummary"
+        - type: object
+          properties:
+            unresolved_percentage:
+              type: number
+              description: >
+                Porcentaje de la empresa verificada que está en manos de empresas que la
+                búsqueda no resolvió, incluidas las que no abrió (`below_floor`, `max_depth`,
+                `max_nodes`, `tree_limit`) y las extranjeras. No cuenta las participaciones
+                desconocidas ni los ciclos.
+            owners:
+              type: array
+              description: Personas físicas, ordenadas de mayor a menor porcentaje efectivo.
+              items: { $ref: "#/components/schemas/V2SigerOwnershipOwner" }
+
+    V2SigerOwnershipOwner:
+      allOf:
+        - $ref: "#/components/schemas/V2OwnershipOwner"
+        - type: object
+          properties:
+            possible_ubo:
+              type: boolean
+              description: >
+                `true` cuando la persona no alcanza el umbral, pero lo alcanzaría sumando
+                `unresolved_percentage`: posible propietario real, no confirmado. Nunca es
+                `true` cuando `is_ubo` es `true`.
+
+    V2SigerUbosInconclusive:
+      type: object
+      properties:
+        node_id:
+          {
+            type: number,
+            description: "Identificador de la empresa dentro de la búsqueda.",
+          }
+        legal_name: { type: string, description: "Razón social de la empresa." }
+        path:
+          type: array
+          description: Razones sociales desde el primer nivel bajo la empresa verificada hasta esta empresa, incluida.
+          items: { type: string }
+        reason:
+          type: string
+          description: Por qué no se resolvió. Mismos valores que `inconclusive_reason` en el árbol, salvo `cycle` y `tree_limit`, que solo aparecen en el árbol.
+
+    SigerUbosRunRequest:
+      type: object
+      description: Opciones de la búsqueda. Todas son opcionales.
+      properties:
+        threshold_percentage:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Porcentaje a partir del cual una persona es propietario real. Por defecto, el umbral del país (25 en México).
+        floor_percentage:
+          type: number
+          minimum: 0
+          maximum: 100
+          default: 5
+          description: >
+            Porcentaje indirecto mínimo que necesita una empresa para que la búsqueda la abra.
+            Las empresas por debajo no se consultan y quedan con `status: below_floor`. Si la
+            misma empresa se alcanza por varios caminos y la suma llega al mínimo, sí se abre.
+        max_depth:
+          type: integer
+          minimum: 1
+          maximum: 6
+          default: 4
+          description: Niveles de empresas que se recorren por debajo de la empresa verificada.
+        max_nodes:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 30
+          description: Número máximo de empresas en la búsqueda, contando la empresa verificada y las que no se consultan (por `floor_percentage`, `max_depth` o por ser extranjeras). Al llegar al límite, las empresas nuevas quedan con `max_nodes`.
+
+    SigerUbosOption:
+      description: |
+        Inicia la [búsqueda de propietarios reales en SIGER](/guia-devs/uso-kyb/mexico/items-consultas-publicas#siger-ubos-al-crear) cuando termina el ítem `siger` de la verificación, si encontró documentos de la empresa.
+        `true` la inicia con los valores por defecto. Un objeto la inicia con esas opciones: los campos que no mandes toman su valor por defecto, y `{}` equivale a `true`. `false`, o no mandar la opción, no la inicia.
+        Cualquier otro valor responde `400`, por ejemplo `"options.siger_ubos must be a boolean or an object"` o `"options.siger_ubos.max_depth must be an integer"`. Los campos que no reconoce dentro del objeto se ignoran sin error.
+      oneOf:
+        - type: boolean
+          example: true
+        - $ref: "#/components/schemas/SigerUbosRunRequest"
+
+    SigerUbosRunAccepted:
+      type: object
+      properties:
+        run_id: { type: number, description: "Identificador de la búsqueda." }
+        item_id:
+          {
+            type: number,
+            description: "Id del ítem `siger_ubos` de la verificación.",
+          }
+        created:
+          type: boolean
+          description: "`true` si se inició una búsqueda nueva; `false` si ya había una en curso y se devolvió esa."
+
+    SigerUbosRunConflict:
+      type: object
+      description: Respuesta `409` de `POST /verifications/{verification-id}/siger-ubos`.
+      properties:
+        code:
+          type: string
+          enum: [siger_required]
+          description: "`siger_required`: la verificación no tiene ítem `siger`, y la búsqueda parte de sus accionistas."
+        message:
+          type: string
+          description: Descripción legible de la causa, en inglés.
 
     V2PublicResponseExternalLookups:
       type: object
@@ -6500,7 +7020,13 @@ components:
         error_code:
           type: string
           enum:
-            [not_enabled, pending_documents, already_scheduled, recently_run, up_to_date]
+            [
+              not_enabled,
+              pending_documents,
+              already_scheduled,
+              recently_run,
+              up_to_date,
+            ]
           description: >
             Causa por la que la corrida no procede. `not_enabled`: la cuenta no tiene
             habilitada la Síntesis de Dictamen. `pending_documents`: hay documentos
@@ -6865,7 +7391,9 @@ components:
 
             Ese prefijo solo aplica a tipos de documento estándar. Un ítem de un tipo de ítem personalizado (`item_type` con prefijo `cit_`) nunca lleva llaves `cp_`: sus resultados viven en `pipeline`, con la forma del schema `CustomItemTypeItemValue`. Ver [Tipos de ítem personalizados](/producto/guias/tipos-de-item-personalizados#donde-salen-los-resultados).
 
-            En un ítem `siger`, cada elemento de `documents` puede traer `shareholders_source`, que dice si `shareholders` salió del cuadro accionario de un acto o de la página principal de SIGER, con la forma del schema `SigerShareholdersSource`. Ver [Accionistas vigentes desde los actos](/guia-devs/uso-kyb/mexico/items-consultas-publicas#accionistas-desde-actos). Cada accionista de `shareholders` puede traer `type`: `person` (persona física) o `company` (persona moral); no viene cuando no se puede saber. Ver [Tipo de accionista](/guia-devs/uso-kyb/mexico/items-consultas-publicas#tipo-de-accionista). Cada documento trae también `shareholders_status`: `processing` mientras `shareholders` puede cambiar todavía y `complete` cuando ya es definitivo. Ver [Estado de los accionistas](/guia-devs/uso-kyb/mexico/items-consultas-publicas#shareholders-status).
+            En un ítem `siger`, cada elemento de `documents` puede traer `shareholders_source`, que dice si `shareholders` salió del cuadro accionario de un acto o de la página principal de SIGER, con la forma del schema `SigerShareholdersSource`. Ver [Accionistas vigentes desde los actos](/guia-devs/uso-kyb/mexico/items-consultas-publicas#accionistas-desde-actos). Cada accionista de `shareholders` puede traer `type`: `person` (persona física) o `company` (persona moral); no viene cuando no se puede saber. Ver [Tipo de accionista](/guia-devs/uso-kyb/mexico/items-consultas-publicas#tipo-de-accionista).
+
+            En un ítem `siger_ubos`, `item_value` trae el resultado de la búsqueda de propietarios reales en SIGER: `status` (`siger_ubos_waiting_base`, `siger_ubos_running`, `siger_ubos_finished` o `siger_ubos_failed`), `computed_at`, `threshold_percentage`, `tree`, `inconclusive`, `flags` y, si falló, `failure_reason`. Como en el ítem `ubos`, `tree` es el árbol tal como lo encontró la búsqueda: no trae `ownership_summary`, porcentajes efectivos ni cruce con los documentos de la verificación. Para el resultado completo, usa `GET /v2/verifications/{verification-id}/siger_ubos`. Ver [Búsqueda de propietarios reales en SIGER](/guia-devs/uso-kyb/mexico/items-consultas-publicas#siger-ubos).
           type: object
           additionalProperties: true
         item_error:
@@ -6929,7 +7457,9 @@ components:
 
             Ese prefijo solo aplica a tipos de documento estándar. Un ítem de un tipo de ítem personalizado (`item_type` con prefijo `cit_`) nunca lleva llaves `cp_`: sus resultados viven en `pipeline`, con la forma del schema `CustomItemTypeItemValue`. Ver [Tipos de ítem personalizados](/producto/guias/tipos-de-item-personalizados#donde-salen-los-resultados).
 
-            En un ítem `siger`, cada elemento de `documents` puede traer `shareholders_source`, que dice si `shareholders` salió del cuadro accionario de un acto o de la página principal de SIGER, con la forma del schema `SigerShareholdersSource`. Ver [Accionistas vigentes desde los actos](/guia-devs/uso-kyb/mexico/items-consultas-publicas#accionistas-desde-actos). Cada accionista de `shareholders` puede traer `type`: `person` (persona física) o `company` (persona moral); no viene cuando no se puede saber. Ver [Tipo de accionista](/guia-devs/uso-kyb/mexico/items-consultas-publicas#tipo-de-accionista). Cada documento trae también `shareholders_status`: `processing` mientras `shareholders` puede cambiar todavía y `complete` cuando ya es definitivo. Ver [Estado de los accionistas](/guia-devs/uso-kyb/mexico/items-consultas-publicas#shareholders-status).
+            En un ítem `siger`, cada elemento de `documents` puede traer `shareholders_source`, que dice si `shareholders` salió del cuadro accionario de un acto o de la página principal de SIGER, con la forma del schema `SigerShareholdersSource`. Ver [Accionistas vigentes desde los actos](/guia-devs/uso-kyb/mexico/items-consultas-publicas#accionistas-desde-actos). Cada accionista de `shareholders` puede traer `type`: `person` (persona física) o `company` (persona moral); no viene cuando no se puede saber. Ver [Tipo de accionista](/guia-devs/uso-kyb/mexico/items-consultas-publicas#tipo-de-accionista).
+
+            En un ítem `siger_ubos`, `item_value` trae el resultado de la búsqueda de propietarios reales en SIGER: `status` (`siger_ubos_waiting_base`, `siger_ubos_running`, `siger_ubos_finished` o `siger_ubos_failed`), `computed_at`, `threshold_percentage`, `tree`, `inconclusive`, `flags` y, si falló, `failure_reason`. Como en el ítem `ubos`, `tree` es el árbol tal como lo encontró la búsqueda: no trae `ownership_summary`, porcentajes efectivos ni cruce con los documentos de la verificación. Para el resultado completo, usa `GET /v2/verifications/{verification-id}/siger_ubos`. Ver [Búsqueda de propietarios reales en SIGER](/guia-devs/uso-kyb/mexico/items-consultas-publicas#siger-ubos).
           type: object
           additionalProperties: true
         item_error:
@@ -7194,7 +7724,13 @@ components:
                   - `unverifiable`: el acta no declara capital y la tabla no tiene renglón de "Total".
                 items:
                   type: string
-                  enum: [empty_or_error, low_capital_coverage, rows_total_mismatch, unverifiable]
+                  enum:
+                    [
+                      empty_or_error,
+                      low_capital_coverage,
+                      rows_total_mismatch,
+                      unverifiable,
+                    ]
         extracted_at:
           type: string
           format: date-time
@@ -7495,6 +8031,44 @@ components:
             folioInscriptionDate: { type: string, nullable: true }
             folioDataSource: { type: string, nullable: true }
 
+    JointSignature:
+      type: object
+      nullable: true
+      description: |
+        Quién más puede firmar y cuántas firmas adicionales se necesitan. Es `null` si la persona firma sola (`has_power: true`) o si no tiene el poder (`has_power: false`). No incluye montos ni autorizaciones previas: muestra también `limits_description`. Ver [Firma conjunta](/guia-devs/uso-kyb/mexico/firmantes#firma-conjunta).
+      properties:
+        signers:
+          type: array
+          description: Personas o grupos que pueden firmar, sin incluir a quien tiene el poder. Llega vacío si no se sabe quién más debe firmar.
+          items: { $ref: "#/components/schemas/JointSignatureSigner" }
+        required:
+          type: integer
+          description: Firmas adicionales necesarias, sin contar la de quien tiene el poder. `-1` indica que deben firmar todos los de `signers`.
+          example: 1
+      required: [signers, required]
+
+    JointSignatureSigner:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [person, group]
+          description: "`person` para una persona; `group` para los integrantes de un grupo."
+        names:
+          type: string
+          description: 'Nombre de la persona. Solo con `type: "person"`.'
+          example: "LUIS PÉREZ"
+        people_id:
+          type: number
+          nullable: true
+          description: 'ID de la persona en `key_people` y `full_list`. Es `null` si no se pudo asociar. Solo con `type: "person"`.'
+          example: 3001
+        value:
+          type: string
+          enum: [board_members, executives, proxies, auditors]
+          description: 'Grupo que puede firmar. Solo con `type: "group"`. Ver [Integrantes de un grupo](/guia-devs/uso-kyb/mexico/firmantes#integrantes-de-un-grupo).'
+      required: [type]
+
     RolePower:
       type: object
       properties:
@@ -7504,6 +8078,7 @@ components:
         signature_type: { type: string, nullable: true }
         has_limits: { type: boolean }
         limits_description: { type: string }
+        joint_signature: { $ref: "#/components/schemas/JointSignature" }
         due_date: { type: string, format: date-time, nullable: true }
         due_date_source:
           { type: string, enum: [legal, document], nullable: true }
@@ -7807,7 +8382,7 @@ components:
           nullable: true
         classifiedAt: { type: string, nullable: true }
         itemValue:
-          description: Solo presente para types especiales (siger, forms, public_sat_signatures, siger_shareholders)
+          description: Solo presente para types especiales (siger, forms, public_sat_signatures, siger_shareholders, siger_ubos)
           nullable: true
         itemStatus: { type: string }
         isDuplicateItem: { type: boolean, nullable: true }
@@ -7863,6 +8438,8 @@ components:
               type: string
               format: email
               description: Email del creador de la verificacion, el usuario empresarial.
+            siger_ubos:
+              $ref: "#/components/schemas/SigerUbosOption"
     ClientItemType:
       type: string
       description: Especificacion del tipo de item segun el cliente. Consulta los valores disponibles en [Tipos de ítem](/guia-devs/referencia/tipos-item)
@@ -8075,6 +8652,8 @@ components:
             search_related_companies_siger:
               type: boolean
               description: Si el valor es true, se creará el item siger_shareholders que contiene información de las empresas relacionadas donde participan los accionistas de la compañía de la verificación. Útil para análisis de beneficiarios finales (UBOs) y estructuras corporativas relacionadas.
+            siger_ubos:
+              $ref: "#/components/schemas/SigerUbosOption"
             require_files_for_generic_items:
               type: boolean
               description: Si el valor es true, los items de tipo generic que no tengan un file_url no se crearán.
